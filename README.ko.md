@@ -87,10 +87,44 @@ python3 i18n.py sync --dry-run
 | 한국어 제거 | `python3 i18n.py remove ko --dry-run` | `python3 i18n.py remove ko --app-id "$APP_ID"` |
 | 도구가 적용한 모든 번역 제거 | `python3 i18n.py uninstall --dry-run` | `python3 i18n.py uninstall --app-id "$APP_ID"` |
 
-- 동기화는 수동입니다. Hermes 업데이트 후 미리보기로 확인하세요. 명령어 재등록으로 번역이 사라지면 사용자가 직접 지운 경우와 구분하기 어려워 충돌로 표시될 수 있습니다.
 - 기존 수동 번역은 보존합니다. 영어 원문이 달라지면 해당 설명을 건너뜁니다. 설치 후 사용자가 수정한 값은 제거할 때도 유지합니다.
 - Discord 요청 제한으로 전체 적용에 몇 분이 걸릴 수 있습니다. 명령어별로 저장하므로 중단되거나 경고가 발생해도 일부는 이미 반영됐을 수 있습니다. 같은 홈과 앱 ID에서 동일 작업을 먼저 `--dry-run`으로 확인한 뒤 재시도하세요. 기록된 명령어가 사라졌다면 상태 파일을 보존하고 원인을 먼저 확인하세요.
 - `uninstall` 후에도 프로그램 파일과 로컬 기록은 남습니다.
+
+## 누락된 번역 복구
+
+실제 봇 미리보기에서 확인한 앱 ID를 사용하세요. 기본 동기화는 관리 중인 번역이 지워지면 충돌로 처리합니다. **복구 모드는 의도적으로 지운 번역도 되살리므로** 미리보기부터 확인하세요.
+
+```sh
+python3 i18n.py sync --repair-missing --dry-run --app-id "$APP_ID"
+python3 i18n.py sync --repair-missing --app-id "$APP_ID"
+python3 i18n.py status ko --live
+```
+
+설치된 팩에서 이전 적용 기록이 있고 영어 원문이 일치하는 누락 항목만 복구합니다. 원문 기록이 없는 구버전 상태 파일은 영어 카탈로그를 기준으로 비교합니다. 명령어 ID가 바뀌면 이름·언어·전체 옵션 경로가 일치하는 사라진 ID가 하나일 때만 복구합니다. 현재 번역이 있으면 유지합니다. 원문 변경, 신규 항목, 번역 누락, 사라진 경로는 출력에서 검토하세요. 신규 번역과 언어팩 갱신은 일반 동기화로 따로 미리 보세요.
+
+### Linux 자동 복구 선택 설정
+
+기본 홈의 `~/.hermes/.env`에 봇 토큰이 있고 Hermes가 **safe** 방식으로 등록하며 systemd 사용자 서비스가 동작하는 환경용입니다. 검토한 저장소에서 실행하세요. 업데이트 후에는 파일 복사를 다시 진행하세요. 타이머는 Hermes를 재시작하지 않습니다.
+
+```sh
+: "${APP_ID:?Set APP_ID to the verified numeric Discord application ID}"
+dest="$HOME/.local/share/hermes-discord-i18n"
+install -d -m 700 "$dest/locales" "$HOME/.config/systemd/user"
+install -m 600 i18n.py live.py discord_api.py merge.py "$dest/"
+install -m 600 locales/*.json "$dest/locales/"
+install -m 600 systemd/hermes-discord-i18n@.* "$HOME/.config/systemd/user/"
+systemctl --user daemon-reload
+systemctl --user enable --now "hermes-discord-i18n@$APP_ID.timer"
+journalctl --user -u "hermes-discord-i18n@$APP_ID.service" -n 30
+```
+
+5분마다 `~/.hermes/gateway/discord_command_sync_state.json`에서 해당 앱의 등록 성공 기록을 확인합니다. 성공 후 60초가 지나야 실행하며 기록 부재, 시간 초과, 등록 진행 중, 요청 제한 중에는 보류합니다. bulk·off 정책에서는 새 safe 성공 기록이 생기지 않습니다. 최초 실행은 기존 성공 기록도 처리할 수 있습니다. 검토 경고가 있는 경우(종료 코드 1)도 성공 기록별로 한 번만 처리합니다. 로그를 검토하고 위 수동 미리보기로 다시 확인하세요. 해당 파일 형식을 지원하지 않는 버전에서는 수동으로 사용하세요. 제거 또는 수동 작업 전에는 다음 명령으로 예약 실행을 중지하세요.
+
+
+```sh
+systemctl --user disable --now "hermes-discord-i18n@$APP_ID.timer"
+```
 
 ## 새 언어 추가하기
 

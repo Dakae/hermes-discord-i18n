@@ -152,6 +152,11 @@ def main():
             op.add_argument('code')
         op.add_argument('--dry-run', action='store_true')
         op.add_argument('--app-id')
+        if action == 'sync':
+            op.add_argument('--repair-missing', action='store_true',
+                            help='only restore missing previously installed translations')
+            op.add_argument('--after-hermes', action='store_true',
+                            help='defer until Hermes safe registration has succeeded')
     cmd = sub.add_parser('status')
     cmd.add_argument('code')
     source_mode = cmd.add_mutually_exclusive_group()
@@ -174,7 +179,9 @@ def main():
             home = args.hermes_home.expanduser()
             client = DiscordAPI(token(home))
             _, _, problems = run(client, home, args.action, getattr(args, 'code', None),
-                                 packs, args.dry_run, args.app_id)
+                                 packs, args.dry_run, args.app_id,
+                                 repair_missing=getattr(args, 'repair_missing', False),
+                                 after_hermes=getattr(args, 'after_hermes', False))
             if problems:
                 raise SystemExit(1)
             return

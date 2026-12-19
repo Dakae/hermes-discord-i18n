@@ -1,0 +1,13 @@
+[Unit]
+Description=Check missing Discord translations after Hermes registration (%i)
+After=hermes-gateway.service
+ConditionPathExists=%h/.hermes/discord-i18n/%i.json
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/hermes-discord-i18n
+ExecStart=/usr/bin/python3 -EsB i18n.py --hermes-home %h/.hermes sync --repair-missing --after-hermes --app-id %i
+UnsetEnvironment=DISCORD_BOT_TOKEN
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=30min

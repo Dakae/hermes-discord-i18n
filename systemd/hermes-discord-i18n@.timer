@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Hermes Discord registration every five minutes (%i)
+
+[Timer]
+OnActiveSec=90s
+OnUnitInactiveSec=5min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

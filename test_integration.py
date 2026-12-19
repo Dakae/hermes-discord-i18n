@@ -48,8 +48,14 @@ class Integration(unittest.TestCase):
                 self.assertIn('matching: 3', cli('status', 'ko', '--live'))
                 cli('sync', '--app-id', '42')
                 self.assertEqual(len(writes), 2)
+                rows[0]['description_localizations'].pop('ko')
+                self.assertIn('repair ko /model', cli('sync', '--repair-missing', '--dry-run'))
+                self.assertEqual(len(writes), 2)
+                cli('sync', '--repair-missing', '--app-id', '42')
+                self.assertIn('matching: 3', cli('status', 'ko', '--live'))
+                self.assertEqual(len(writes), 3)
                 cli('uninstall', '--app-id', '42')
-                self.assertEqual(len(writes), 4)
+                self.assertEqual(len(writes), 5)
                 for row in rows:
                     for item in [row, *row.get('options', [])]:
                         if item.get('description_localizations') is None:

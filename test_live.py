@@ -27,7 +27,7 @@ class MockDiscord:
         if self.fail == 'before' and cid == '1':
             raise RuntimeError('disconnected')
         if self.fail != 'ignored':
-            self.rows[int(cid)].update(deepcopy(payload))
+            next(row for row in self.rows if row['id'] == cid).update(deepcopy(payload))
         if self.fail == 'after':
             raise RuntimeError('lost response')
 
@@ -102,3 +102,117 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(self.call('remove'), (2, 3, 0))
         self.assertEqual(self.api.rows[0]['description'], 'Changed')
         self.assertEqual(self.state.stat().st_mode & 0o777, 0o600)
+
+    def repair(self, **kwargs):
+        return run(self.api, self.home, 'sync', None, self.packs,
+                   expected='42', repair_missing=True, **kwargs)
+
+    def test_repair_is_opt_in_and_reversible(self):
+        self.call()
+        row = self.api.rows[0]
+        del row[LOC]['ko']
+        row['options'][0][LOC] = None
+        self.assertEqual(self.call('sync'), (0, 0, 2))
+        before = self.state.read_bytes()
+        self.assertEqual(self.repair(), (1, 2, 0))
+        self.assertEqual(before, self.state.read_bytes())
+        self.assertEqual(self.repair(dry=False), (1, 2, 0))
+        self.assertEqual(self.repair(), (0, 0, 0))
+        self.assertIn('fr', row[LOC])
+        self.assertEqual(self.call('uninstall'), (2, 3, 0))
+        self.assertNotIn('ko', row[LOC])
+
+    def test_protect_manual_untracked_and_drift(self):
+        self.api.rows[1][LOC] = {'ko': 'manual'}
+        self.call()
+        row = self.api.rows[0]
+        row[LOC]['ko'] = 'direct edit'
+        row['options'][0][LOC] = None
+        row['options'][0]['description'] = 'changed'
+        self.api.rows[1][LOC] = None
+        self.assertEqual(self.repair(dry=False), (0, 0, 3))
+        self.assertEqual(row[LOC]['ko'], 'direct edit')
+        self.assertIsNone(self.api.rows[1][LOC])
+        self.packs['en']['commands']['model']['options']['name'] = 'changed'
+        self.assertEqual(self.repair(), (0, 0, 3))
+
+    def test_recreated_id_and_lost_response(self):
+        self.call()
+        row = self.api.rows[1]
+        row['id'] = '91'
+        row.pop(LOC)
+        state = read(self.state)
+        state['owned']['1/new/ko'].pop('source')  # pre-upgrade state
+        self.state.write_text(json.dumps(state))
+        self.api.fail = 'after'
+        with self.assertRaisesRegex(RuntimeError, 'lost response'):
+            self.repair(dry=False)
+        self.api.fail = None
+        self.assertEqual(self.repair(dry=False), (0, 0, 0))
+        state = read(self.state)
+        self.assertNotIn('1/new/ko', state['owned'])
+        self.assertIn('91/new/ko', state['owned'])
+        self.assertEqual(self.call('uninstall'), (2, 3, 0))
+
+    def test_ambiguous_orphan_requires_review(self):
+        self.call()
+        state = read(self.state)
+        state['owned']['4/new/ko'] = dict(state['owned']['1/new/ko'], id='4', key='4/new/ko')
+        self.state.write_text(json.dumps(state))
+        row = self.api.rows[1]
+        row['id'] = '91'
+        row[LOC] = None
+        self.assertEqual(self.repair(dry=False)[0], 0)
+        self.assertIsNone(row[LOC])
+
+    def test_after_hermes(self):
+        from unittest.mock import patch
+        self.call()
+        self.api.rows[1][LOC] = None
+        marker = self.home/'gateway/discord_command_sync_state.json'
+        marker.parent.mkdir()
+        with patch('live.time.time', return_value=1000):
+            for state in [{}, {'last_attempt_at': 930, 'last_success_at': 920},
+                          {'last_success_at': 999}, {'last_success_at': 900, 'retry_after_until': 1020}]:
+                marker.write_text(json.dumps({'42': state}))
+                self.assertEqual(self.repair(after_hermes=True, dry=False), (0, 0, 0))
+            marker.write_text(json.dumps({'42': {'last_attempt_at': 800, 'last_success_at': 900}}))
+            self.assertEqual(self.repair(after_hermes=True, dry=False), (1, 1, 0))
+
+    def test_registration_race_blocks_write(self):
+        from unittest.mock import patch
+        self.call()
+        self.api.rows[1][LOC] = None
+        with patch('live.completed_sync', side_effect=[1, 1, None]):
+            with self.assertRaisesRegex(RuntimeError, 'registration changed'):
+                self.repair(after_hermes=True, dry=False)
+        self.assertIsNone(self.api.rows[1][LOC])
+
+    def test_once_per_success_and_no_api_on_defer(self):
+        from unittest.mock import patch
+        self.call()
+        with patch.object(self.api, 'application', side_effect=AssertionError):
+            self.assertEqual(self.repair(after_hermes=True, dry=False), (0, 0, 0))
+        with patch('live.completed_sync', return_value=123):
+            self.repair(after_hermes=True, dry=False)
+            self.api.rows[1][LOC] = None
+            with patch.object(self.api, 'application', side_effect=AssertionError):
+                self.assertEqual(self.repair(after_hermes=True, dry=False), (0, 0, 0))
+        with patch('live.completed_sync', return_value=124):
+            self.assertEqual(self.repair(after_hermes=True, dry=False), (1, 1, 0))
+
+    def test_repair_requires_matching_app_and_history(self):
+        with self.assertRaisesRegex(ValueError, 'installation history'):
+            self.repair()
+        with self.assertRaisesRegex(ValueError, 'mismatch'):
+            run(self.api, self.home, 'sync', None, self.packs, False, '43', repair_missing=True)
+        self.assertFalse(self.api.sent)
+
+    def test_recreated_manual_translation_is_not_claimed(self):
+        self.call()
+        row = self.api.rows[1]
+        row['id'] = '91'
+        row[LOC]['ko'] = 'edited'
+        self.assertEqual(self.repair(dry=False)[0], 0)
+        self.assertNotIn('91/new/ko', read(self.state)['owned'])
+        self.assertEqual(row[LOC]['ko'], 'edited')

@@ -80,10 +80,44 @@ Keep `<Hermes home>/discord-i18n/<application-id>.json` private and backed up. I
 | Remove Korean | `python3 i18n.py remove ko --dry-run` | `python3 i18n.py remove ko --app-id "$APP_ID"` |
 | Remove all managed translations | `python3 i18n.py uninstall --dry-run` | `python3 i18n.py uninstall --app-id "$APP_ID"` |
 
-- Sync is manual. After a Hermes update, check the preview. If re-registration cleared a translation, the CLI may report a conflict because it cannot distinguish this from a manual deletion.
 - Existing manual translations are preserved. A changed English description causes that field to be skipped. Removing a pack preserves edits made after installation.
 - Discord rate limits can make a full run take several minutes. Writes happen one command at a time. After an interruption or warning, preview the same action again, inspect the result, then retry with the same home and application ID. If a tracked command is missing, preserve the state file and investigate before retrying.
 - `uninstall` leaves the program files and local history in place.
+
+## Repair missing translations
+
+Use the verified application ID from the live preview. Ordinary sync still treats a cleared managed field as a conflict. **Repair also restores intentional deletions.** Preview before opting in.
+
+```sh
+python3 i18n.py sync --repair-missing --dry-run --app-id "$APP_ID"
+python3 i18n.py sync --repair-missing --app-id "$APP_ID"
+python3 i18n.py status ko --live
+```
+
+Repair covers installed packs and only missing fields with prior ownership and matching English text. Older state lacks a source snapshot, so the bundled English catalog is the reference. For recreated commands, one retired ID must match by name, locale and full option path. Existing translations are never replaced in repair mode. Review source changes, untracked fields, missing packs and retired paths in the output. Run ordinary sync separately to preview new translations and pack updates.
+
+### Optional automatic repair on Linux
+
+Use the default Hermes home, a bot token in `~/.hermes/.env`, Hermes **safe** registration and a systemd user manager. Install from a reviewed checkout. Repeat the copy steps after updates. The timer is optional and does not restart Hermes.
+
+```sh
+: "${APP_ID:?Set APP_ID to the verified numeric Discord application ID}"
+dest="$HOME/.local/share/hermes-discord-i18n"
+install -d -m 700 "$dest/locales" "$HOME/.config/systemd/user"
+install -m 600 i18n.py live.py discord_api.py merge.py "$dest/"
+install -m 600 locales/*.json "$dest/locales/"
+install -m 600 systemd/hermes-discord-i18n@.* "$HOME/.config/systemd/user/"
+systemctl --user daemon-reload
+systemctl --user enable --now "hermes-discord-i18n@$APP_ID.timer"
+journalctl --user -u "hermes-discord-i18n@$APP_ID.service" -n 30
+```
+
+Every five minutes the timer checks the app entry in `~/.hermes/gateway/discord_command_sync_state.json`. It waits for a successful registration at least 60 seconds old. Missing markers, timeouts, active registration or rate limits defer the run. Bulk and disabled sync policies do not produce fresh safe markers. The first run may process an existing success. Each marker is checked once, including runs with review warnings (exit 1). Inspect the journal and use the manual preview above to retry. Keep the timer off on versions without this state format. Stop future checks before uninstalling or doing manual maintenance.
+
+
+```sh
+systemctl --user disable --now "hermes-discord-i18n@$APP_ID.timer"
+```
 
 ## Contribute a language
 
