@@ -1,0 +1,9 @@
+{
+  "locale": "ja",
+  "language": "日本語",
+  "commands": {
+    "model": {
+      "description": "現在のAIモデルを確認・変更"
+    }
+  }
+}

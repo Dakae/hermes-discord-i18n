@@ -1,0 +1,15 @@
+{
+  "locale": "ko",
+  "language": "한국어",
+  "commands": {
+    "model": {
+      "description": "현재 AI 모델 확인 또는 변경",
+      "options": {
+        "name": "변경할 모델 이름. 비워 두면 현재 모델 표시"
+      }
+    },
+    "new": {
+      "description": "새 대화 시작"
+    }
+  }
+}

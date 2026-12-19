@@ -1,0 +1,15 @@
+{
+  "locale": "en",
+  "language": "English",
+  "commands": {
+    "model": {
+      "description": "View or change the current AI model",
+      "options": {
+        "name": "Model name, or leave blank to display the current model"
+      }
+    },
+    "new": {
+      "description": "Start a new conversation"
+    }
+  }
+}

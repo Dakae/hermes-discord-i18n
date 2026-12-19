@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+/PLAN.md
+/preview*.json
+original.json
+/state/
+*.log

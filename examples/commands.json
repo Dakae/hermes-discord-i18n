@@ -1,0 +1,28 @@
+[
+  {
+    "type": 1,
+    "name": "model",
+    "description": "View or change the current AI model",
+    "description_localizations": {
+      "fr": "Afficher ou changer le modèle"
+    },
+    "options": [
+      {
+        "name": "name",
+        "type": 3,
+        "description": "Model name, or leave blank to display the current model",
+        "required": false
+      }
+    ]
+  },
+  {
+    "type": 1,
+    "name": "new",
+    "description": "Start a new conversation"
+  },
+  {
+    "type": 1,
+    "name": "qwen",
+    "description": "Private plugin example"
+  }
+]
