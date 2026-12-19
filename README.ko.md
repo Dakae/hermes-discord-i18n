@@ -114,3 +114,7 @@ python3 -m unittest discover
 ```
 
 봇 등록 정보, 인증 정보, 상태 파일은 커밋하지 마세요. 미리보기 결과에도 입력 파일의 메타데이터가 남습니다.
+
+## 라이선스
+
+[MIT](LICENSE) © 2026 Dakae. Hermes Agent 명령어 설명의 출처와 저작권 표기는 [NOTICE](NOTICE)를 참고하세요.

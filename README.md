@@ -107,3 +107,7 @@ python3 -m unittest discover
 ```
 
 Keep bot exports, credentials, and state files out of commits. Preview files retain metadata from their input.
+
+## License
+
+[MIT](LICENSE) © 2026 Dakae. See [NOTICE](NOTICE) for the Hermes Agent command descriptions.
