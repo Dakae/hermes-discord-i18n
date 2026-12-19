@@ -40,18 +40,93 @@ def fields(pack, code):
                 and set(spec) <= {'description','options'}, label)
         options = spec.get('options', {})
         require(isinstance(options, dict), label)
-        values = list(options.items())
-        require(all(all(part.strip() for part in key.split('/')) for key in options), label)
+        values = []
+
+        def collect(items, prefix):
+            for key, value in items.items():
+                require(isinstance(key, str) and all(part.strip() for part in key.split('/')), label)
+                path = prefix + '/' + key
+                if isinstance(value, str):
+                    values.append((path, value))
+                elif isinstance(value, dict):
+                    require(set(value) <= {'description','options'}, f'{code}: /{path}')
+                    if 'description' in value:
+                        values.append((path, value['description']))
+                    if 'options' in value:
+                        require(isinstance(value['options'], dict), f'{code}: /{path}')
+                        if not value['options'] and 'description' not in value:
+                            raise ValueError(f'{code}: /{path}: expected 1–100 characters')
+                        collect(value['options'], path)
+                    elif not value:
+                        raise ValueError(f'{code}: /{path}: expected 1–100 characters')
+                else:
+                    raise ValueError(f'{code}: /{path}: expected 1–100 characters')
+
+        collect(options, name)
         if 'description' in spec:
-            values.append(('', spec['description']))
+            values.append((name, spec['description']))
         elif code == 'en':
             raise ValueError(f'{label}: missing source')
-        for key, text in values:
-            path = name + ('/' + key if key else '')
+        for path, text in values:
             require(isinstance(text, str) and text.strip() and len(text) <= 100,
                     f'{code}: /{path}: expected 1–100 characters')
             paths.add(path)
     return paths
+
+
+def read_commands(path):
+    data = read(path)
+    require(isinstance(data, list) and all(isinstance(c, dict) and isinstance(c.get('name'), str) for c in data), 'expected command array')
+    return data
+
+
+def status(commands, template, pack):
+    """Count eligible registered fields by localization status for one pack."""
+    from merge import merge, _build_template_map, _flatten_pack_options, _collect_options
+    _, changes, warnings = merge(commands, template, [pack])
+    template_map = _build_template_map(template)
+    pack_commands = pack.get('commands') if isinstance(pack, dict) else {}
+    if not isinstance(pack_commands, dict):
+        pack_commands = {}
+    eligible = untranslated = 0
+    for command in commands if isinstance(commands, list) else []:
+        if not isinstance(command, dict):
+            continue
+        if command.get('type', 1) != 1 or command.get('guild_id') is not None:
+            continue
+        name = command.get('name')
+        if not isinstance(name, str):
+            continue
+        template_fields = template_map.get(name)
+        if not isinstance(template_fields, dict):
+            continue
+        entry = pack_commands.get(name)
+        pack_fields = {}
+        if isinstance(entry, dict):
+            description = entry.get('description')
+            if isinstance(description, str):
+                pack_fields[()] = description
+            pack_fields.update(_flatten_pack_options(entry.get('options'), ()))
+        if () in template_fields:
+            eligible += 1
+            if () not in pack_fields:
+                untranslated += 1
+        for path in _collect_options(command.get('options')):
+            if path in template_fields:
+                eligible += 1
+                if path not in pack_fields:
+                    untranslated += 1
+    pending = len(changes)
+    drift = sum(' source drift:' in warning for warning in warnings)
+    conflicts = sum(' conflict:' in warning for warning in warnings)
+    return {
+        'eligible': eligible,
+        'matching': eligible - pending - untranslated - conflicts - drift,
+        'pending': pending,
+        'untranslated': untranslated,
+        'conflicts': conflicts,
+        'drift': drift,
+    }
 
 
 def load(folder):
@@ -65,10 +140,23 @@ def load(folder):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    import os
+    parser = argparse.ArgumentParser(description='Hermes Discord localization')
+    parser.add_argument('--hermes-home', type=Path, default=Path(os.getenv('HERMES_HOME') or Path.home()/'.hermes'))
     parser.add_argument('--locales', type=Path, default=ROOT/'locales')
     sub = parser.add_subparsers(dest='action', required=True)
     sub.add_parser('list')
+    for action in ('install', 'sync', 'remove', 'uninstall'):
+        op = sub.add_parser(action)
+        if action in ('install', 'remove'):
+            op.add_argument('code')
+        op.add_argument('--dry-run', action='store_true')
+        op.add_argument('--app-id')
+    cmd = sub.add_parser('status')
+    cmd.add_argument('code')
+    source_mode = cmd.add_mutually_exclusive_group()
+    source_mode.add_argument('--input', type=Path, default=ROOT/'examples/commands.json')
+    source_mode.add_argument('--live', action='store_true')
     for action in ('check', 'preview'):
         cmd = sub.add_parser(action)
         cmd.add_argument('--input', type=Path, default=ROOT/'examples/commands.json')
@@ -77,9 +165,38 @@ def main():
             cmd.add_argument('--output', type=Path, help='new JSON file; never overwritten')
     args = parser.parse_args()
     try:
+        if hasattr(args, 'dry_run'):
+            if not args.dry_run and not args.app_id:
+                parser.error('use --dry-run or confirm target with --app-id ID')
+            from live import run, token
+            from discord_api import DiscordAPI
+            packs = {} if args.action in ('remove', 'uninstall') else load(args.locales)
+            home = args.hermes_home.expanduser()
+            client = DiscordAPI(token(home))
+            _, _, problems = run(client, home, args.action, getattr(args, 'code', None),
+                                 packs, args.dry_run, args.app_id)
+            if problems:
+                raise SystemExit(1)
+            return
         packs = load(args.locales)
         template = packs.pop('en')
         source = fields(template, 'en')
+        if args.action == 'status':
+            require(args.code in packs, f'unknown translation pack: {args.code}')
+            if args.live:
+                from live import token
+                from discord_api import DiscordAPI
+                client = DiscordAPI(token(args.hermes_home.expanduser()))
+                app = client.application()
+                print('application:', app.get('name', ''), app['id'])
+                rows = client.commands(str(app['id']))
+            else:
+                rows = read_commands(args.input)
+            counts = status(rows, template, packs[args.code])
+            print(args.code, packs[args.code]['language'])
+            for key in ('eligible', 'matching', 'pending', 'untranslated', 'conflicts', 'drift'):
+                print(f'{key}: {counts[key]}')
+            return
         if args.action != 'preview':
             for code, pack in packs.items():
                 present = fields(pack, code)
@@ -92,8 +209,7 @@ def main():
         from merge import merge
         selected = list(dict.fromkeys(getattr(args, 'codes', packs)))
         require(set(selected) <= packs.keys(), 'unknown translation pack')
-        before = read(args.input)
-        require(isinstance(before, list) and all(isinstance(c, dict) and isinstance(c.get('name'), str) for c in before), 'expected command array')
+        before = read_commands(args.input)
         after, changes, warnings = merge(before, template, [packs[c] for c in selected])
         for warning in warnings:
             print('warning:', warning)
@@ -105,7 +221,7 @@ def main():
                 data = json.dumps(after, ensure_ascii=False, indent=2, allow_nan=False) + '\n'
                 with args.output.open('x', encoding='utf8') as out:
                     out.write(data)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError) as exc:
         parser.error(str(exc))
 
 

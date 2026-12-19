@@ -7,4 +7,5 @@ __pycache__/
 /preview*.json
 original.json
 /state/
+/discord-i18n/
 *.log

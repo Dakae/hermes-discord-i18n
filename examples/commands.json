@@ -2,7 +2,7 @@
   {
     "type": 1,
     "name": "model",
-    "description": "View or change the current AI model",
+    "description": "Show or change the model",
     "description_localizations": {
       "fr": "Afficher ou changer le modèle"
     },
@@ -10,7 +10,7 @@
       {
         "name": "name",
         "type": 3,
-        "description": "Model name, or leave blank to display the current model",
+        "description": "Model name (e.g. anthropic/claude-sonnet-4). Leave empty to see current.",
         "required": false
       }
     ]

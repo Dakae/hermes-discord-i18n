@@ -2,14 +2,347 @@
   "locale": "en",
   "language": "English",
   "commands": {
-    "model": {
-      "description": "View or change the current AI model",
+    "kanban": {
+      "description": "Multi-profile collaboration board (tasks, links, comments)",
       "options": {
-        "name": "Model name, or leave blank to display the current model"
+        "args": "Arguments: [subcommand]"
+      }
+    },
+    "commands": {
+      "description": "Browse all commands and skills (paginated)",
+      "options": {
+        "args": "Arguments: [page]"
+      }
+    },
+    "topup": {
+      "description": "Show your Nous balance and manage billing on the portal"
+    },
+    "platform": {
+      "description": "Pause, resume, or list a failing gateway platform",
+      "options": {
+        "args": "Arguments: <pause|resume|list> [name]"
+      }
+    },
+    "version": {
+      "description": "Show Hermes Agent version"
+    },
+    "debug": {
+      "description": "Upload debug report (system info + logs) and get shareable links",
+      "options": {
+        "args": "Arguments: [nous|local]"
+      }
+    },
+    "skill": {
+      "description": "Run a Hermes skill",
+      "options": {
+        "name": "Which skill to run",
+        "args": "Optional arguments for the skill"
+      }
+    },
+    "branch": {
+      "description": "Branch the current session (explore a different path)",
+      "options": {
+        "args": "Arguments: [name]"
+      }
+    },
+    "rollback": {
+      "description": "List or restore filesystem checkpoints (restores keep your hand-edits; --all overrides)",
+      "options": {
+        "args": "Arguments: [number] [--all]"
+      }
+    },
+    "pause": {
+      "description": "Pause new work globally (emergency stop); '/pause off' resumes",
+      "options": {
+        "args": "Arguments: [reason | off]"
+      }
+    },
+    "agents": {
+      "description": "Show active agents and running tasks"
+    },
+    "goal": {
+      "description": "Set a standing goal Hermes works on across turns until achieved",
+      "options": {
+        "args": "Arguments: [text | draft <text> | show | gate add <cmd> | pause | resume | clear | status | wait <pi"
+      }
+    },
+    "heartbeat": {
+      "description": "Set a recurring prompt that re-enters this session when idle",
+      "options": {
+        "args": "Arguments: [every <interval> <prompt> | status | pause | resume | clear]"
+      }
+    },
+    "refine": {
+      "description": "Review this conversation now and save lessons to memory/skills",
+      "options": {
+        "args": "Arguments: [focus instructions]"
+      }
+    },
+    "review": {
+      "description": "Spawn an independent subagent to review the work just discussed (PR, code, docs)",
+      "options": {
+        "args": "Arguments: [review instructions]"
+      }
+    },
+    "loop": {
+      "description": "Re-run a prompt on a recurring interval in this session",
+      "options": {
+        "args": "Arguments: [interval] <prompt> [--times N] [--until <condition>] | status | pause | resume | stop"
+      }
+    },
+    "moa": {
+      "description": "Run one prompt through the default Mixture of Agents preset, then restore your model",
+      "options": {
+        "args": "Arguments: <prompt>"
+      }
+    },
+    "subgoal": {
+      "description": "Add or manage extra criteria on the active goal",
+      "options": {
+        "args": "Arguments: [text | remove N | clear]"
+      }
+    },
+    "egress": {
+      "description": "Show Docker egress proxy status",
+      "options": {
+        "args": "Arguments: [status]"
+      }
+    },
+    "context": {
+      "description": "Show detailed context window view with usage gauge, category breakdown, compression stats, and throu",
+      "options": {
+        "args": "Arguments: [all]"
+      }
+    },
+    "whoami": {
+      "description": "Show your slash command access (admin / user)"
+    },
+    "profile": {
+      "description": "Show active profile name and home directory"
+    },
+    "sessions": {
+      "description": "Browse and resume previous sessions"
+    },
+    "codex-runtime": {
+      "description": "Toggle codex app-server runtime for OpenAI/Codex models",
+      "options": {
+        "args": "Arguments: [auto|codex_app_server]"
+      }
+    },
+    "diff": {
+      "description": "Show git changes in the working directory",
+      "options": {
+        "args": "Arguments: [staged|all|session] [--stat] [path...]"
+      }
+    },
+    "footer": {
+      "description": "Toggle gateway runtime-metadata footer on final replies",
+      "options": {
+        "args": "Arguments: [on|off|status]"
+      }
+    },
+    "yolo": {
+      "description": "Toggle YOLO mode (skip all dangerous command approvals)"
+    },
+    "approvals": {
+      "description": "Show or set the persistent dangerous-command approval mode",
+      "options": {
+        "args": "Arguments: [manual|smart|off]"
+      }
+    },
+    "fast": {
+      "description": "Fast mode — OpenAI Priority Processing / Anthropic Fast Mode (normal/fast/auto/cold)",
+      "options": {
+        "args": "Arguments: [normal|fast|auto|cold|status] [--global]"
+      }
+    },
+    "busy": {
+      "description": "Control how messages behave while Hermes is working",
+      "options": {
+        "args": "Arguments: [queue|steer|interrupt|status]"
+      }
+    },
+    "memory": {
+      "description": "Review pending memory writes / toggle the approval gate",
+      "options": {
+        "args": "Arguments: [pending|approve|reject|approval] [id|on|off]"
+      }
+    },
+    "bundles": {
+      "description": "List skill bundles (aliases /<name> for multiple skills)"
+    },
+    "learn": {
+      "description": "Learn a reusable skill from anything you describe (dirs, URLs, this chat, notes)",
+      "options": {
+        "args": "Arguments: <what to learn from>"
+      }
+    },
+    "init": {
+      "description": "Generate or update AGENTS.md project instructions from a repo scan",
+      "options": {
+        "args": "Arguments: [notes]"
+      }
+    },
+    "suggestions": {
+      "description": "Review suggested automations (accept/dismiss)",
+      "options": {
+        "args": "Arguments: [accept|dismiss N | catalog]"
+      }
+    },
+    "blueprint": {
+      "description": "Set up an automation from a blueprint template",
+      "options": {
+        "args": "Arguments: [name] [slot=value ...]"
+      }
+    },
+    "insights": {
+      "description": "Show usage insights and analytics",
+      "options": {
+        "days": "Number of days to analyze (default: 7)"
+      }
+    },
+    "reload-mcp": {
+      "description": "Reload MCP servers from config"
+    },
+    "reload-skills": {
+      "description": "Re-scan ~/.hermes/skills/ for new or removed skills"
+    },
+    "voice": {
+      "description": "Toggle voice reply mode",
+      "options": {
+        "mode": "Voice mode: join, channel, leave, on, tts, off, or status"
+      }
+    },
+    "update": {
+      "description": "Update Hermes Agent to the latest version"
+    },
+    "restart": {
+      "description": "Gracefully restart the Hermes gateway"
+    },
+    "approve": {
+      "description": "Approve a pending dangerous command",
+      "options": {
+        "scope": "Optional: 'all', 'session', 'always', 'all session', 'all always'"
+      }
+    },
+    "deny": {
+      "description": "Deny a pending dangerous command",
+      "options": {
+        "scope": "Optional: 'all' to deny all pending commands"
+      }
+    },
+    "thread": {
+      "description": "Create a new thread and start a Hermes session in it",
+      "options": {
+        "name": "Thread name",
+        "message": "Optional first message to send to Hermes in the thread",
+        "auto_archive_duration": "Auto-archive in minutes (60, 1440, 4320, 10080)"
+      }
+    },
+    "queue": {
+      "description": "Queue a prompt for the next turn (doesn't interrupt)",
+      "options": {
+        "prompt": "The prompt to queue"
+      }
+    },
+    "bg": {
+      "description": "Run a prompt in a separate background session",
+      "options": {
+        "prompt": "The prompt to run in the background"
+      }
+    },
+    "btw": {
+      "description": "Ask a side question about the current conversation",
+      "options": {
+        "question": "The side question to answer without interrupting"
+      }
+    },
+    "start": {
+      "description": "Acknowledge platform start pings without a reply"
+    },
+    "topic": {
+      "description": "Enable or inspect Telegram DM topic sessions",
+      "options": {
+        "args": "Arguments: [off|help|session-id]"
+      }
+    },
+    "save": {
+      "description": "Export the current conversation (bare /save shows usage)",
+      "options": {
+        "args": "Arguments: <json|md|html> [filename] [redact]"
       }
     },
     "new": {
       "description": "Start a new conversation"
+    },
+    "reset": {
+      "description": "Reset your Hermes session"
+    },
+    "model": {
+      "description": "Show or change the model",
+      "options": {
+        "name": "Model name (e.g. anthropic/claude-sonnet-4). Leave empty to see current."
+      }
+    },
+    "reasoning": {
+      "description": "Show/change reasoning effort, or toggle showing it",
+      "options": {
+        "effort": "Pick a level, reset the override, or show/hide reasoning. Leave empty to see current."
+      }
+    },
+    "personality": {
+      "description": "Set a personality",
+      "options": {
+        "name": "Personality name. Leave empty to list available."
+      }
+    },
+    "retry": {
+      "description": "Retry your last message"
+    },
+    "undo": {
+      "description": "Remove the last exchange"
+    },
+    "status": {
+      "description": "Show Hermes session status"
+    },
+    "sethome": {
+      "description": "Set this chat as the home channel"
+    },
+    "stop": {
+      "description": "Stop the running Hermes agent"
+    },
+    "steer": {
+      "description": "Inject a message after the next tool call (no interrupt)",
+      "options": {
+        "prompt": "Text to inject into the agent's next tool result"
+      }
+    },
+    "plan": {
+      "description": "Write a markdown implementation plan (no execution)",
+      "options": {
+        "task": "What to plan. Leave empty to infer from the conversation."
+      }
+    },
+    "compress": {
+      "description": "Compress conversation context"
+    },
+    "title": {
+      "description": "Set or show the session title",
+      "options": {
+        "name": "Session title. Leave empty to show current."
+      }
+    },
+    "resume": {
+      "description": "Resume a previously-named session",
+      "options": {
+        "name": "Session name to resume. Leave empty to list sessions."
+      }
+    },
+    "usage": {
+      "description": "Show token usage for this session"
+    },
+    "help": {
+      "description": "Show available commands"
     }
   }
 }
