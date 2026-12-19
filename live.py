@@ -280,10 +280,7 @@ def process(api, aid, path, action, code, packs, dry, repair_missing=False, afte
         if confirmed is None or not check(updated, confirmed):
             raise RuntimeError('verification failed; inspect status before retry')
         for item in edits:
-            if removing:
-                owned.pop(item['key'])
-            else:
-                owned[item['key']] = item
+            commit_edit(owned, item)
         state['pending'] = None
         save(path, state)
     missing = {v['locale'] for k, v in owned.items() if k not in seen and v['locale'] in targets}

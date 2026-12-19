@@ -216,3 +216,15 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(self.repair(dry=False)[0], 0)
         self.assertNotIn('91/new/ko', read(self.state)['owned'])
         self.assertEqual(row[LOC]['ko'], 'edited')
+
+    def test_two_consecutive_recreations_retire_old_ids(self):
+        self.call()
+        row = self.api.rows[1]
+        for cid in ('91', '92'):
+            row['id'] = cid
+            row[LOC] = None
+            self.assertEqual(self.repair(dry=False), (1, 1, 0))
+            keys = [k for k in read(self.state)['owned'] if k.endswith('/new/ko')]
+            self.assertEqual(keys, [cid + '/new/ko'])
+            self.assertEqual(self.repair(), (0, 0, 0))
+        self.assertEqual(self.call('uninstall'), (2, 3, 0))
