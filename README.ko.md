@@ -12,6 +12,32 @@ Hermes Agent가 Discord에 등록한 전역 슬래시 명령어와 입력 옵션
 
 [Discord의 다국어 기능](https://docs.discord.com/developers/interactions/application-commands#localization)을 사용하는 독립 CLI입니다. 명령어 이름, 입력값, 권한, 봇 답변은 그대로 유지합니다. 특정 서버에만 등록한 명령어는 대상에서 제외합니다.
 
+## 대화형 설치
+
+Linux와 Python 3.11 이상에서 Hermes를 실행하는 사용자로 진행하세요. 기본 프로필은 `~/.hermes/.env`의 Discord 봇 토큰을 사용합니다. 환경변수 `DISCORD_BOT_TOKEN`이 있으면 우선합니다. 별도 패키지 설치나 관리자 권한은 필요 없습니다.
+
+```sh
+git clone https://github.com/Dakae/hermes-discord-i18n.git
+cd hermes-discord-i18n
+./install.sh
+```
+
+1. 표시된 Hermes 홈과 Discord 앱 이름 및 ID를 확인합니다. 봇이 다르면 Ctrl+C로 취소하세요.
+2. 언어 번호 또는 코드(예: `ko`)를 입력합니다. 숫자는 해당 언어팩의 번역 수와 전체 카탈로그 항목 수입니다.
+3. 자동 복구를 원하는 경우에만 `y`를 입력합니다. 기본값은 수동입니다. 이미 켠 타이머는 이 단계에서 끄지 않습니다.
+4. 미리보기와 경고를 확인하고 `y`로 적용합니다. 모든 서버의 전역 명령에 적용되며 API에서 번역 일치 수를 다시 확인합니다. 실제 봇의 등록 항목 수는 카탈로그와 다를 수 있습니다.
+
+| 작업 | 저장소 루트에서 실행 |
+| --- | --- |
+| 누락된 관리 번역만 복구 | `./install.sh --repair` |
+| 번역은 두고 자동 복구만 끄기 | `./install.sh --disable-auto` |
+| 관리하는 모든 언어 제거 및 기본 프로필 타이머 중지 | `./uninstall.sh` |
+| 다른 프로필에 수동 설치 | `./install.sh --hermes-home /path/to/profile` |
+
+자동 복구는 기본 홈, 동일한 `.env` 토큰, systemd 사용자 관리자와 /usr/bin/python3 3.11 이상이 필요합니다. 조건에 맞지 않으면 수동 설치가 가능합니다. [자동 복구 조건](#linux-자동-복구-선택-설정)을 먼저 확인하세요. 타이머는 모든 설치 언어에 적용됩니다. 등록 시간 초과나 실패 시 자동 적용은 보류됩니다. 이때 Hermes 등록 작업 종료를 확인한 후 `--repair`로 직접 복구할 수 있습니다.
+
+종료 코드 1은 검토 경고입니다. 사라진 명령의 기록을 보존하면 현재 번역이 모두 일치해도 경고가 남습니다. 제거할 때도 추적 기록, 소스, 공유 실행 파일과 systemd 템플릿은 보존합니다. 수정한 템플릿은 덮어쓰지 않습니다. 업데이트는 변경 내용을 검토한 뒤 `./install.sh`에서 자동 복구를 다시 선택하세요.
+
 ## 토큰 없이 먼저 체험하기
 
 **Linux와 Python 3.11 이상**을 사용하세요. Python 표준 라이브러리만 사용하며 아래 예시는 Discord에 접속하지 않습니다.

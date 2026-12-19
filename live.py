@@ -12,8 +12,8 @@ from merge import _build_template_map, _collect_options
 LOC = 'description_localizations'
 
 
-def token(home):
-    value = os.environ.get('DISCORD_BOT_TOKEN', '').strip()
+def token(home, *, use_env=True):
+    value = os.environ.get('DISCORD_BOT_TOKEN', '').strip() if use_env else ''
     if not value and (home / '.env').is_file():
         for line in (home / '.env').read_text(encoding='utf8').splitlines():
             key, _, val = line.partition('=')
