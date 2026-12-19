@@ -1,32 +1,109 @@
-# Hermes Discord i18n — 테스트 봇 검증 전
+# Hermes Discord i18n
 
-Python 3.11 표준 라이브러리만 사용합니다. 기본 예시는 오프라인입니다. 온라인 적용·복구 및 다음 작업자용 검증 절차는 [HANDOFF.md](HANDOFF.md)를 참고하세요. `locales/en.json`과 `locales/ko.json`은 한 Hermes 설치에서 확인한 기본 명령어 68개와 옵션 48개의 설명을 담습니다. 버전과 설정에 따라 등록 목록은 달라질 수 있습니다. `examples/commands.json`은 이 중 두 명령어와 개인 명령어 예시만 담은 모의 입력입니다.
+**English** · [한국어](README.ko.md)
+
+Add translated descriptions to the global slash commands and options that Hermes Agent has already registered on Discord. Users see descriptions in their Discord language and keep typing the same commands. No Hermes source changes, translation API, or background service required.
+
+| Command | Default description | Korean |
+| --- | --- | --- |
+| `/model` | Show or change the model | 현재 AI 모델 확인 또는 변경 |
+| `/new` | Start a new conversation | 새 대화 시작 |
+| `/stop` | Stop the running Hermes agent | 실행 중인 Hermes 에이전트 중지 |
+
+This independent CLI uses [Discord's localization fields](https://docs.discord.com/developers/interactions/application-commands#localization). It leaves command names, argument values, permissions, and bot replies alone. Guild-specific commands are outside its scope.
+
+## Try it offline
+
+Use **Linux and Python 3.11+**. The CLI uses only the Python standard library. The following example needs no bot token and makes no Discord requests.
 
 ```sh
-python3 -B i18n.py list
-python3 -B i18n.py check
-python3 -B i18n.py preview ko ja --output preview.json
-python3 -B i18n.py preview ko ja --input preview.json
-python3 -B -m unittest discover
+git clone https://github.com/Dakae/hermes-discord-i18n.git
+cd hermes-discord-i18n
+python3 i18n.py list
+python3 i18n.py preview ko ja --output preview.json
+python3 i18n.py preview ko ja --input preview.json
 ```
 
-`list`의 분모는 영어 템플릿의 설명 수입니다. `check`는 누락 번역과 병합 경고를 표시합니다. `preview`는 기본적으로 파일을 쓰지 않습니다. `--output`에는 새 파일 경로만 허용합니다. 첫 실행 기대값은 `/model`과 `/new`의 번역 4개, 두 번째는 0개입니다. `/qwen`은 개인 플러그인 예시로 대상이 아닙니다.
+The [sample](examples/commands.json) produces **2 changed commands and 4 translated fields** on the first pass, then **0 changes**. The existing French translation and the custom `/qwen` command stay intact. Use a new output filename each time.
 
-## 오프라인 적용 상태
+| Pack | Coverage of the bundled catalog |
+| --- | --- |
+| [English](locales/en.json) | Reference text for 68 commands and 48 options |
+| [Korean](locales/ko.json) | 116/116 descriptions |
+| [Japanese](locales/ja.json) | 1/116 descriptions, a starter example for `/model` |
 
-`python3 -B i18n.py status ko --input preview.json`으로 미리보기 결과를 확인합니다. `--input`은 Discord 명령어 배열이며 생략하면 예시 파일만 검사합니다. `list`는 전체 팩의 번역 수를 표시하지만 `status`는 입력에 있는 기본 전역 명령어와 옵션만 집계합니다. 예시에서 한국어 대상은 3개입니다.
+`list` counts the whole catalog. `status` counts only matching command and option paths on the selected bot or in the input file. Hermes versions and enabled commands vary.
 
-- `eligible`: 대상 설명 수
-- `matching` / `pending`: 팩과 일치 / 추가 가능
-- `untranslated`: 팩에 번역이 없음
-- `conflicts` / `drift`: 기존 번역과 충돌 / 영어 원문 변경
+## Apply Korean to a bot
 
-`status ko --live`는 예외로 Discord에서 직접 조회하되 변경하지 않습니다. 미리보기 파일에는 입력의 다른 필드도 그대로 남으므로 공유하지 마세요.
+**Changes affect everyone using the bot's global commands.** Start with a test bot. Wait for Hermes to finish registering commands and avoid running other command sync tools during a write.
 
-## 언어 추가
+### 1. Check the target without making changes
 
-`locales/en.json`은 기준 원문 전용입니다. `locales/ko.json`처럼 Discord 언어 코드와 파일명, `locale`을 맞추세요. 예: `fr.json` → `fr`. 미번역 항목은 빈 문자열 대신 키를 생략합니다. `options`에는 하위 경로를 `group/subcommand/option`처럼 적습니다. 기존 번역은 덮어쓰지 않습니다.
+The CLI reads `DISCORD_BOT_TOKEN` from the environment first, then from the Hermes home's `.env`. The default home is `$HERMES_HOME` or `~/.hermes`. For another profile, put `--hermes-home /path/to/profile` before the subcommand on every call. An exported token still takes precedence. Keep tokens out of shell arguments, logs, and issues.
 
-## 남은 작업
+```sh
+python3 i18n.py status ko --live
+python3 i18n.py install ko --dry-run
+```
 
-다른 Hermes 버전에서 원문과 명령어 목록을 대조해야 합니다. API 적용·복구의 테스트 봇 검증과 배포 준비가 필요합니다. 실제 봇 등록 파일이나 인증 정보는 이 폴더에 넣지 마세요.
+Check the application name and ID against the intended Discord application. Review the proposed changes and warnings. Without `--live` or `--input`, `status` reads the offline sample.
+
+### 2. Apply and verify
+
+Enter the **numeric application ID** when prompted by the shell. Keep the same shell and Hermes home for the remaining commands.
+
+```sh
+printf 'Discord application ID: '
+read -r APP_ID
+```
+
+Then run the installation and checks.
+
+```sh
+python3 i18n.py install ko --app-id "$APP_ID"
+python3 i18n.py status ko --live
+python3 i18n.py sync --dry-run
+```
+
+For a fully translated bot, `matching` equals `eligible` and the sync preview shows zero changes. `pending` means a translation can be added. `untranslated` means the pack lacks an entry. Check `conflicts` and `drift` for existing translations and changed source text. To check the UI, select Korean in Discord and type `/model`.
+
+One live API test covered **67 commands and 47 options**. Install, removal, and reinstall were verified against Discord's responses. One catalog command was absent on that bot. Client display and other Hermes versions still need separate verification.
+
+## Update or undo
+
+Keep `<Hermes home>/discord-i18n/<application-id>.json` private and backed up. It records which translations the tool owns and what to restore. **Preserve this file even if you replace the project folder.**
+
+| Action | Preview | Apply after review |
+| --- | --- | --- |
+| Refresh installed packs | `python3 i18n.py sync --dry-run` | `python3 i18n.py sync --app-id "$APP_ID"` |
+| Remove Korean | `python3 i18n.py remove ko --dry-run` | `python3 i18n.py remove ko --app-id "$APP_ID"` |
+| Remove all managed translations | `python3 i18n.py uninstall --dry-run` | `python3 i18n.py uninstall --app-id "$APP_ID"` |
+
+- Sync is manual. After a Hermes update, check the preview. If re-registration cleared a translation, the CLI may report a conflict because it cannot distinguish this from a manual deletion.
+- Existing manual translations are preserved. A changed English description causes that field to be skipped. Removing a pack preserves edits made after installation.
+- Discord rate limits can make a full run take several minutes. Writes happen one command at a time. After an interruption or warning, preview the same action again, inspect the result, then retry with the same home and application ID. If a tracked command is missing, preserve the state file and investigate before retrying.
+- `uninstall` leaves the program files and local history in place.
+
+## Contribute a language
+
+Create `locales/<code>.json` using a [Discord locale code](https://docs.discord.com/developers/reference#locales) supported by the CLI. Match keys from [the English catalog](locales/en.json). For example, a partial `locales/fr.json` can start with one command.
+
+```json
+{
+  "locale": "fr",
+  "language": "Français",
+  "commands": {
+    "new": { "description": "Démarrer une nouvelle conversation" }
+  }
+}
+```
+
+Omit untranslated keys. Use 1–100 characters per description and slash-separated paths for nested options. Run these checks from the repository root. Missing entries are expected for partial packs.
+
+```sh
+python3 i18n.py check
+python3 -m unittest discover
+```
+
+Keep bot exports, credentials, and state files out of commits. Preview files retain metadata from their input.

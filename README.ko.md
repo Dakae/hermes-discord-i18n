@@ -1,0 +1,116 @@
+# Hermes Discord i18n
+
+[English](README.md) · **한국어**
+
+Hermes Agent가 Discord에 등록한 전역 슬래시 명령어와 입력 옵션의 설명을 사용자 언어에 맞게 표시합니다. 명령어는 그대로 입력하면 됩니다. Hermes 소스 수정, 번역 API, 별도 상주 서비스가 필요 없습니다.
+
+| 명령어 | 기본 설명 | 한국어 표시 |
+| --- | --- | --- |
+| `/model` | Show or change the model | 현재 AI 모델 확인 또는 변경 |
+| `/new` | Start a new conversation | 새 대화 시작 |
+| `/stop` | Stop the running Hermes agent | 실행 중인 Hermes 에이전트 중지 |
+
+[Discord의 다국어 기능](https://docs.discord.com/developers/interactions/application-commands#localization)을 사용하는 독립 CLI입니다. 명령어 이름, 입력값, 권한, 봇 답변은 그대로 유지합니다. 특정 서버에만 등록한 명령어는 대상에서 제외합니다.
+
+## 토큰 없이 먼저 체험하기
+
+**Linux와 Python 3.11 이상**을 사용하세요. Python 표준 라이브러리만 사용하며 아래 예시는 Discord에 접속하지 않습니다.
+
+```sh
+git clone https://github.com/Dakae/hermes-discord-i18n.git
+cd hermes-discord-i18n
+python3 i18n.py list
+python3 i18n.py preview ko ja --output preview.json
+python3 i18n.py preview ko ja --input preview.json
+```
+
+[예시 파일](examples/commands.json)에서는 처음에 **명령어 2개의 설명 4개**가 바뀌고, 그 결과를 다시 입력하면 변경이 **0건**입니다. 기존 프랑스어 번역과 개인 명령어 `/qwen`은 유지됩니다. `--output`에는 매번 새 파일명을 지정하세요.
+
+| 언어팩 | 기본 목록 기준 수록 범위 |
+| --- | --- |
+| [영어](locales/en.json) | 명령어 68개와 옵션 48개의 기준 원문 |
+| [한국어](locales/ko.json) | 설명 116/116개 |
+| [일본어](locales/ja.json) | 설명 1/116개, `/model` 번역 예시 |
+
+`list`는 전체 언어팩을 집계합니다. `status`는 선택한 봇이나 입력 파일에서 기본 목록과 일치하는 명령어와 옵션만 집계합니다. Hermes 버전과 설정에 따라 실제 등록 수는 달라집니다.
+
+## 내 봇에 한국어 적용하기
+
+**전역 명령어 변경은 봇을 사용하는 모든 서버에 반영됩니다.** 테스트 봇에서 먼저 확인하세요. Hermes가 명령어 등록을 마친 뒤 진행하고, 적용 중에는 다른 명령어 동기화 작업을 실행하지 마세요.
+
+### 1. 변경 없이 대상 확인하기
+
+CLI는 환경변수 `DISCORD_BOT_TOKEN`을 먼저 확인하고, 값이 없으면 Hermes 홈의 `.env`를 읽습니다. 기본 홈은 `$HERMES_HOME` 또는 `~/.hermes`입니다. 다른 프로필을 쓰려면 매번 하위 명령 앞에 `--hermes-home /path/to/profile`을 넣으세요. 이때도 환경변수의 토큰이 우선합니다. 토큰은 명령행, 로그, 이슈에 남기지 마세요.
+
+```sh
+python3 i18n.py status ko --live
+python3 i18n.py install ko --dry-run
+```
+
+표시된 앱 이름과 ID가 적용하려는 Discord 앱과 일치하는지 확인하고, 변경 목록과 경고를 검토하세요. `status`에 `--live`나 `--input`을 생략하면 오프라인 예시 파일을 읽습니다.
+
+### 2. 적용하고 확인하기
+
+아래 첫 두 줄을 실행하면 셸이 입력을 기다립니다. **숫자로 된 애플리케이션 ID**를 입력하고 나머지 명령을 실행하세요. 이후에도 같은 셸과 Hermes 홈을 사용하세요.
+
+```sh
+printf 'Discord application ID: '
+read -r APP_ID
+```
+
+같은 셸에서 설치와 확인을 진행합니다.
+
+```sh
+python3 i18n.py install ko --app-id "$APP_ID"
+python3 i18n.py status ko --live
+python3 i18n.py sync --dry-run
+```
+
+번역이 모두 일치하면 `matching`과 `eligible`이 같고 동기화 미리보기의 변경 건수는 0입니다. Discord 표시 언어를 한국어로 설정하고 `/model`을 입력해 화면에서도 확인할 수 있습니다.
+
+| 상태 | 의미 |
+| --- | --- |
+| `pending` | 추가할 수 있는 번역 |
+| `untranslated` | 언어팩에 번역이 없는 항목 |
+| `conflicts` | 기존 번역과 언어팩의 값이 다른 항목 |
+| `drift` | 등록된 원문이 기준 원문과 달라 건너뛴 항목 |
+
+실제 Discord 봇 한 대에서 **명령어 67개와 옵션 47개**의 한국어 설치, 제거, 재설치를 API 응답으로 검증했습니다. 해당 봇에는 기본 목록 중 명령어 하나가 등록돼 있지 않았습니다. 다른 Hermes 버전과 Discord 클라이언트별 화면은 별도 확인이 필요합니다.
+
+## 갱신 및 원상복구
+
+`<Hermes 홈>/discord-i18n/<앱 ID>.json`에 이 도구가 변경한 항목과 복구에 필요한 값이 기록됩니다. **프로젝트 폴더를 교체해도 이 파일은 유지하세요.** 백업은 비공개로 보관하세요.
+
+| 작업 | 미리보기 | 검토 후 적용 |
+| --- | --- | --- |
+| 설치한 언어팩 갱신 | `python3 i18n.py sync --dry-run` | `python3 i18n.py sync --app-id "$APP_ID"` |
+| 한국어 제거 | `python3 i18n.py remove ko --dry-run` | `python3 i18n.py remove ko --app-id "$APP_ID"` |
+| 도구가 적용한 모든 번역 제거 | `python3 i18n.py uninstall --dry-run` | `python3 i18n.py uninstall --app-id "$APP_ID"` |
+
+- 동기화는 수동입니다. Hermes 업데이트 후 미리보기로 확인하세요. 명령어 재등록으로 번역이 사라지면 사용자가 직접 지운 경우와 구분하기 어려워 충돌로 표시될 수 있습니다.
+- 기존 수동 번역은 보존합니다. 영어 원문이 달라지면 해당 설명을 건너뜁니다. 설치 후 사용자가 수정한 값은 제거할 때도 유지합니다.
+- Discord 요청 제한으로 전체 적용에 몇 분이 걸릴 수 있습니다. 명령어별로 저장하므로 중단되거나 경고가 발생해도 일부는 이미 반영됐을 수 있습니다. 같은 홈과 앱 ID에서 동일 작업을 먼저 `--dry-run`으로 확인한 뒤 재시도하세요. 기록된 명령어가 사라졌다면 상태 파일을 보존하고 원인을 먼저 확인하세요.
+- `uninstall` 후에도 프로그램 파일과 로컬 기록은 남습니다.
+
+## 새 언어 추가하기
+
+CLI가 지원하는 [Discord 언어 코드](https://docs.discord.com/developers/reference#locales)로 `locales/<코드>.json`을 만드세요. 키는 [영어 원문](locales/en.json)과 맞춥니다. 아래는 명령어 하나만 번역한 `locales/fr.json` 예시입니다.
+
+```json
+{
+  "locale": "fr",
+  "language": "Français",
+  "commands": {
+    "new": { "description": "Démarrer une nouvelle conversation" }
+  }
+}
+```
+
+설명은 1~100자로 작성하고 미번역 키는 생략하세요. 중첩 옵션은 `group/subcommand/option`처럼 경로를 씁니다. 저장소 루트에서 아래 명령으로 검사하세요. 부분 번역된 팩은 누락 항목이 표시됩니다.
+
+```sh
+python3 i18n.py check
+python3 -m unittest discover
+```
+
+봇 등록 정보, 인증 정보, 상태 파일은 커밋하지 마세요. 미리보기 결과에도 입력 파일의 메타데이터가 남습니다.
